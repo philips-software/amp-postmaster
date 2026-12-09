@@ -1,4 +1,5 @@
 #include "postmaster/programmer/FirmwareReceptorResetTarget.hpp"
+#include <limits>
 
 namespace application
 {
@@ -8,9 +9,23 @@ namespace application
         , delegateCreator(delegateCreator)
     {}
 
+    void FirmwareReceptorResetTarget::Fail(infra::BoundedConstString reason)
+    {
+        if (error || !delegate)
+            return;
+
+        error = reason;
+        delegate = std::nullopt;
+
+        if (stopping)
+            ResetTargetToApplication();
+    }
+
     void FirmwareReceptorResetTarget::ReceptionStarted()
     {
         starting = true;
+        stopping = false;
+        error = std::nullopt;
         activateReset.emplace(reset, false);
         activateBoot0.emplace(boot0, true);
 
@@ -38,7 +53,12 @@ namespace application
 
     void FirmwareReceptorResetTarget::DataReceived(infra::SharedPtr<infra::StreamReaderWithRewinding>&& reader)
     {
-        if (starting)
+        if (error)
+        {
+            while (!reader->Empty())
+                reader->ExtractContiguousRange(std::numeric_limits<uint32_t>::max());
+        }
+        else if (starting)
             saveReader = std::move(reader);
         else
             (*delegate)->DataReceived(std::move(reader));
@@ -47,14 +67,35 @@ namespace application
     void FirmwareReceptorResetTarget::ReceptionStopped(const infra::Function<void()>& onDone)
     {
         this->onDone = onDone;
-        
-        (*delegate)->ReceptionStopped([this]()
-        {
-            hal::OutputPin activateReset(reset, false);
-            activateBoot0 = std::nullopt;
+        stopping = true;
 
-            delegate = std::nullopt;
-            this->onDone();
-        });
+        if (delegate)
+            (*delegate)->ReceptionStopped([this]()
+                {
+                    ResetTargetToApplication();
+                });
+        else
+            ResetTargetToApplication();
+    }
+
+    std::optional<infra::BoundedConstString> FirmwareReceptorResetTarget::Error() const
+    {
+        return error;
+    }
+
+    void FirmwareReceptorResetTarget::ResetTargetToApplication()
+    {
+        starting = false;
+        delegate = std::nullopt;
+        activateBoot0 = std::nullopt;
+        activateReset.emplace(reset, false);
+
+        // The pulse must be long enough to discharge the capacitor on the target's reset line
+        timer.Start(std::chrono::milliseconds(10), [this]()
+            {
+                activateReset = std::nullopt;
+                stopping = false;
+                onDone();
+            });
     }
 }

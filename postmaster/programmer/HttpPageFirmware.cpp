@@ -61,9 +61,7 @@ namespace application
         {
             receptor->ReceptionStopped([this]()
                 {
-                    if (connection != nullptr)
-                        connection->SendResponse(services::httpResponseNoContent);
-                    connection = nullptr;
+                    ReceptionDone();
                 });
         }
         else
@@ -76,15 +74,31 @@ namespace application
         {
             receptor->ReceptionStopped([this]()
                 {
-                    if (connection != nullptr)
-                        connection->SendResponse(services::httpResponseNoContent);
+                    ReceptionDone();
                 });
         }
 
         reader = nullptr;
     }
 
-    HttpPageFirmware::HttpResponseNoReceptor::HttpResponseNoReceptor(infra::BoundedConstString reason)
+    void HttpPageFirmware::ReceptionDone()
+    {
+        if (connection != nullptr)
+        {
+            auto error = receptor->Error();
+            if (error)
+            {
+                infra::ReConstruct(errorResponse, *error);
+                connection->SendResponse(errorResponse);
+            }
+            else
+                connection->SendResponse(services::httpResponseNoContent);
+        }
+
+        connection = nullptr;
+    }
+
+    HttpPageFirmware::HttpResponseError::HttpResponseError(infra::BoundedConstString reason)
         : services::SimpleHttpResponse("500 Internal Server Error", reason)
     {}
 }

@@ -12,9 +12,16 @@ namespace application
     public:
         FirmwareReceptorResetTarget(hal::GpioPin& reset, hal::GpioPin& boot0, infra::CreatorBase<FirmwareReceptor, void()>& delegateCreator);
 
+        // Stops programming; the remaining data is discarded and the reception results in an error
+        void Fail(infra::BoundedConstString reason);
+
         void ReceptionStarted() override;
         void DataReceived(infra::SharedPtr<infra::StreamReaderWithRewinding>&& reader) override;
         void ReceptionStopped(const infra::Function<void()>& onDone) override;
+        std::optional<infra::BoundedConstString> Error() const override;
+
+    private:
+        void ResetTargetToApplication();
 
     private:
         hal::GpioPin& reset;
@@ -27,6 +34,8 @@ namespace application
         std::optional<hal::OutputPin> activateReset;
 
         bool starting = false;
+        bool stopping = false;
+        std::optional<infra::BoundedConstString> error;
 
         infra::TimerSingleShot timer;
         infra::SharedPtr<infra::StreamReaderWithRewinding> saveReader;

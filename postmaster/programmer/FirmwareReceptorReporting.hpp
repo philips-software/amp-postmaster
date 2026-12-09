@@ -15,6 +15,7 @@ namespace application
         virtual void ReceptionStarted() override;
         virtual void DataReceived(infra::SharedPtr<infra::StreamReaderWithRewinding>&& reader) override;
         virtual void ReceptionStopped(const infra::Function<void()>& onDone) override;
+        std::optional<infra::BoundedConstString> Error() const override;
 
     private:
         FirmwareReceptor& delegate;

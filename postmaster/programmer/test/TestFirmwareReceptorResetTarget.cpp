@@ -1,0 +1,130 @@
+#include "hal/interfaces/test_doubles/GpioMock.hpp"
+#include "infra/stream/ByteInputStream.hpp"
+#include "infra/timer/test_helper/ClockFixture.hpp"
+#include "infra/util/test_helper/MockCallback.hpp"
+#include "infra/util/test_helper/ProxyCreatorMock.hpp"
+#include "postmaster/programmer/FirmwareReceptorResetTarget.hpp"
+#include "postmaster/programmer/test/FirmwareReceptorMock.hpp"
+#include "gmock/gmock.h"
+
+class FirmwareReceptorResetTargetTest
+    : public testing::Test
+    , public infra::ClockFixture
+{
+public:
+    void StartBootloader()
+    {
+        EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+        EXPECT_CALL(boot0, Config(hal::PinConfigType::output, true));
+        receptor.ReceptionStarted();
+
+        EXPECT_CALL(reset, Set(true));
+        ForwardTime(std::chrono::milliseconds(1));
+
+        EXPECT_CALL(reset, ResetConfig());
+        ForwardTime(std::chrono::milliseconds(1));
+
+        EXPECT_CALL(delegateCreator, Constructed());
+        EXPECT_CALL(delegate, ReceptionStarted());
+        ForwardTime(std::chrono::milliseconds(100));
+    }
+
+    void ExpectResetToApplication()
+    {
+        EXPECT_CALL(delegateCreator, Destructed());
+        EXPECT_CALL(boot0, ResetConfig());
+        EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+    }
+
+    void ReleaseReset()
+    {
+        EXPECT_CALL(reset, ResetConfig());
+        EXPECT_CALL(onDone, callback());
+        ForwardTime(std::chrono::milliseconds(10));
+    }
+
+    testing::StrictMock<hal::GpioPinMock> reset;
+    testing::StrictMock<hal::GpioPinMock> boot0;
+    testing::StrictMock<application::FirmwareReceptorMock> delegate;
+    testing::StrictMock<infra::CreatorMock<application::FirmwareReceptor, void()>> delegateCreator{ delegate };
+    application::FirmwareReceptorResetTarget receptor{ reset, boot0, delegateCreator };
+    testing::StrictMock<infra::MockCallback<void()>> onDone;
+};
+
+TEST_F(FirmwareReceptorResetTargetTest, programs_target_in_bootloader_and_resets_target_afterwards)
+{
+    StartBootloader();
+
+    infra::Function<void()> delegateDone;
+    EXPECT_CALL(delegate, ReceptionStopped(testing::_)).WillOnce(testing::SaveArg<0>(&delegateDone));
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+
+    ExpectResetToApplication();
+    delegateDone();
+
+    ReleaseReset();
+    EXPECT_EQ(std::nullopt, receptor.Error());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, after_failure_data_is_discarded_and_error_is_reported)
+{
+    StartBootloader();
+
+    EXPECT_CALL(delegateCreator, Destructed());
+    receptor.Fail("NACK received");
+
+    std::array<uint8_t, 4> data{ 1, 2, 3, 4 };
+    infra::ByteInputStreamReader reader(data);
+    receptor.DataReceived(infra::UnOwnedSharedPtr<infra::StreamReaderWithRewinding>(reader));
+    EXPECT_TRUE(reader.Empty());
+
+    EXPECT_CALL(boot0, ResetConfig());
+    EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+
+    ReleaseReset();
+    EXPECT_EQ("NACK received", receptor.Error());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, failure_while_stopping_finishes_reception)
+{
+    StartBootloader();
+
+    EXPECT_CALL(delegate, ReceptionStopped(testing::_));
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+
+    ExpectResetToApplication();
+    receptor.Fail("Timeout writing memory");
+
+    ReleaseReset();
+    EXPECT_EQ("Timeout writing memory", receptor.Error());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, error_is_cleared_on_next_reception)
+{
+    StartBootloader();
+    EXPECT_CALL(delegateCreator, Destructed());
+    receptor.Fail("NACK received");
+    EXPECT_CALL(boot0, ResetConfig());
+    EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+    ReleaseReset();
+
+    StartBootloader();
+    EXPECT_EQ(std::nullopt, receptor.Error());
+
+    EXPECT_CALL(delegateCreator, Destructed());
+    EXPECT_CALL(boot0, ResetConfig());
+}

@@ -23,4 +23,9 @@ namespace application
         delegate.ReceptionStopped(onDone);
         reporter(false);
     }
+
+    std::optional<infra::BoundedConstString> FirmwareReceptorReporting::Error() const
+    {
+        return delegate.Error();
+    }
 }

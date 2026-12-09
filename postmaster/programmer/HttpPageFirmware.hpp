@@ -23,19 +23,21 @@ namespace application
 
     private:
         void ReaderUnreferenced();
+        void ReceptionDone();
 
     private:
-        class HttpResponseNoReceptor
+        class HttpResponseError
             : public services::SimpleHttpResponse
         {
         public:
-            HttpResponseNoReceptor(infra::BoundedConstString reason);
+            HttpResponseError(infra::BoundedConstString reason);
         };
 
     private:
         infra::BoundedConstString path;
         FirmwareReceptor* receptor = nullptr;
-        HttpResponseNoReceptor response{ "Receptor not set" };
+        HttpResponseError response{ "Receptor not set" };
+        HttpResponseError errorResponse{ "" };
 
         services::HttpServerConnection* connection = nullptr;
         bool active = false;

@@ -31,9 +31,7 @@ namespace main_
                           },
                           [this](infra::BoundedConstString reason)
                           {
-                              this->page.Close();
-                              this->page.ResetReceptor(reason);
-                              this->page.SetReceptor(firmwareReceptorReporting);
+                              receptorResetTarget.Fail(reason);
                           });
                       return state->firmwareReceptorToFlash;
                   },
