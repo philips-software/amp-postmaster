@@ -12,6 +12,8 @@ target_sources(postmaster.application PRIVATE
     HttpPageDiscovery.hpp
     MdnsDiscovery.cpp
     MdnsDiscovery.hpp
+    TraceForwarder.cpp
+    TraceForwarder.hpp
     ViewNetworkStatus.cpp
     ViewNetworkStatus.hpp
     ViewStatus.cpp
@@ -26,3 +28,5 @@ target_link_libraries(postmaster.application PUBLIC
     preview.fonts
     lwip.lwip_cpp
 )
+
+add_subdirectory(test)
