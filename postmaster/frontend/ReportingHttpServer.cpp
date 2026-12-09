@@ -6,6 +6,10 @@ namespace application
         : services::HttpServerConnectionObserver(buffer, httpServer)
         , reporter(reporter)
     {
+        // The buffer is shared between connections; a connection that closed during a request leaves that request in the buffer,
+        // which this connection would otherwise handle again
+        buffer.clear();
+
         reporter(true, address);
     }
 

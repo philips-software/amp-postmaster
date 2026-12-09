@@ -141,3 +141,5 @@ emil_target_string_source(postmaster.frontend ${CMAKE_CURRENT_BINARY_DIR}/upload
 target_link_libraries(postmaster.frontend PUBLIC
     infra.util
 )
+
+add_subdirectory(test)
