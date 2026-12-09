@@ -13,6 +13,7 @@ target_link_libraries(postmaster.programmer.test PUBLIC
 
 target_sources(postmaster.programmer.test PRIVATE
     FirmwareReceptorMock.hpp
+    StreamReaderClaimingData.hpp
     TestFirmwareReceptorResetTarget.cpp
     TestFlashAligner.cpp
     TestHttpPageFirmware.cpp

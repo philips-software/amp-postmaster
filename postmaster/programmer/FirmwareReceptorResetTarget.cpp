@@ -55,8 +55,9 @@ namespace application
     {
         if (error)
         {
-            while (!reader->Empty())
-                reader->ExtractContiguousRange(std::numeric_limits<uint32_t>::max());
+            // A reader may claim to have data, yet not yield it; the next reader then contains that data
+            while (!reader->ExtractContiguousRange(std::numeric_limits<uint32_t>::max()).empty())
+            {}
         }
         else if (starting)
             saveReader = std::move(reader);

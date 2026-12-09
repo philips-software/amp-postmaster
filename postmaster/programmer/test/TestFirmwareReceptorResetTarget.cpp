@@ -5,6 +5,7 @@
 #include "infra/util/test_helper/ProxyCreatorMock.hpp"
 #include "postmaster/programmer/FirmwareReceptorResetTarget.hpp"
 #include "postmaster/programmer/test/FirmwareReceptorMock.hpp"
+#include "postmaster/programmer/test/StreamReaderClaimingData.hpp"
 #include "gmock/gmock.h"
 
 class FirmwareReceptorResetTargetTest
@@ -67,6 +68,26 @@ TEST_F(FirmwareReceptorResetTargetTest, programs_target_in_bootloader_and_resets
 
     ReleaseReset();
     EXPECT_EQ(std::nullopt, receptor.Error());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, after_failure_a_reader_without_data_is_released)
+{
+    StartBootloader();
+
+    EXPECT_CALL(delegateCreator, Destructed());
+    receptor.Fail("NACK received");
+
+    application::StreamReaderClaimingData reader;
+    receptor.DataReceived(infra::UnOwnedSharedPtr<infra::StreamReaderWithRewinding>(reader));
+
+    EXPECT_CALL(boot0, ResetConfig());
+    EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+
+    ReleaseReset();
 }
 
 TEST_F(FirmwareReceptorResetTargetTest, after_failure_data_is_discarded_and_error_is_reported)
