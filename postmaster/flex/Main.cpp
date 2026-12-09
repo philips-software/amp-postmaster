@@ -4,6 +4,7 @@
 #include "hal/generic/TimerServiceGeneric.hpp"
 #include "infra/timer/TimeStreaming.hpp"
 #include "postmaster/flex/EchoWebSocketClientFactory.hpp"
+#include "postmaster/flex/FlexFusClient.hpp"
 #include "postmaster/flex/FlexHttpClient.hpp"
 #include "postmaster/flex/HttpClientAuthenticationDigest.hpp"
 #include "services/network/ConnectionFactoryWithNameResolver.hpp"
@@ -31,6 +32,7 @@ int main(int argc, const char* argv[], const char* env[])
     args::Group flags(parser, "Optional flags:");
     args::ValueFlag<std::string> passwordArgument(flags, "password", "Password of Postmaster", { 'p', "password" });
     args::ValueFlag<std::string> addressArgument(flags, "address", "Start address of a binary firmware, for example 0x080CE000. Intel HEX firmware contains its own addresses", { 'a', "address" });
+    args::Flag fusArgument(flags, "fus", "Install the firmware as wireless stack of an STM32WB target with its firmware upgrade service: delete the installed wireless stack, upload the firmware, upgrade to it, and check that it runs", { "fus" });
     args::HelpFlag help(parser, "help", "display this help menu.", { 'h', "help" });
 
     try
@@ -39,6 +41,7 @@ int main(int argc, const char* argv[], const char* env[])
         std::string urlArg = Env("POSTMASTER_IP");
         std::string passwordArg = Env("POSTMASTER_PASSWORD");
         std::string addressArg = Env("POSTMASTER_ADDRESS");
+        bool fusArg = !Env("POSTMASTER_FUS").empty();
 
         if (firmwareArg.empty() && urlArg.empty())
         {
@@ -47,6 +50,7 @@ int main(int argc, const char* argv[], const char* env[])
             urlArg = args::get(urlArgument);
             passwordArg = args::get(passwordArgument);
             addressArg = args::get(addressArgument);
+            fusArg = args::get(fusArgument);
         }
 
         static hal::TimerServiceGeneric timerService;
@@ -57,6 +61,10 @@ int main(int argc, const char* argv[], const char* env[])
 
         static auto firmware = !firmwareArg.empty() ? fileSystem.ReadBinaryFile(firmwareArg) : std::vector<uint8_t>{};
 
+        // Without an address, Postmaster writes a binary firmware at the start of flash, which would overwrite the application
+        if (fusArg && (firmware.empty() || (firmware.front() != ':' && addressArg.empty())))
+            throw std::runtime_error("--fus requires a firmware, and --address for a binary firmware");
+
         static services::HttpClientConnectorWithNameResolverImpl<> connector(network.ConnectionFactoryWithNameResolver());
         static infra::BoundedString::WithStorage<512> httpUrl{ urlArg };
         static infra::BoundedString::WithStorage<512> webSocketUrl{ urlArg };
@@ -65,12 +73,24 @@ int main(int argc, const char* argv[], const char* env[])
             webSocketFactory, randomDataGenerator, services::noAutoConnect);
         static application::HttpClientAuthenticationDigest::WithMaxHeaders<10> clientAuthentication{ passwordArg, randomDataGenerator };
         static services::HttpClientAuthenticationConnector clientAuthenticationConnector{ connector, clientAuthentication };
+
+        auto networkIdle = [&]()
+        {
+            return !network.NetworkActivity() && timerService.NextTrigger() == infra::TimePoint::max();
+        };
+
+        if (fusArg)
+        {
+            static application::FlexFusClient fusClient(httpUrl, services::PortFromUrl(httpUrl).value_or(80), clientAuthenticationConnector, firmware, addressArg, tracer.tracer);
+
+            network.ExecuteUntil(networkIdle);
+            std::cout << std::endl;
+            return fusClient.Succeeded() ? 0 : 1;
+        }
+
         static application::FlexHttpClient httpClient(httpUrl, services::PortFromUrl(httpUrl).value_or(80), clientAuthenticationConnector, firmware, addressArg, webSocketInitiation, tracer.tracer);
 
-        network.ExecuteUntil([&]()
-            {
-                return !network.NetworkActivity() && timerService.NextTrigger() == infra::TimePoint::max();
-            });
+        network.ExecuteUntil(networkIdle);
     }
     catch (const args::Help&)
     {

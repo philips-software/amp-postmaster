@@ -4,6 +4,8 @@ emil_build_for(postmaster.flex HOST All)
 target_sources(postmaster.flex PRIVATE
     EchoWebSocketClientFactory.cpp
     EchoWebSocketClientFactory.hpp
+    FlexFusClient.cpp
+    FlexFusClient.hpp
     FlexHttpClient.cpp
     FlexHttpClient.hpp
     HttpClientAuthenticationDigest.cpp
