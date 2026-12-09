@@ -27,7 +27,7 @@ namespace main_
             , stateCreator([this]() -> application::FirmwareReceptor&
                   {
                       really_assert(!state);
-                      state.emplace(*this->bootloaderOnExternalUart ? this->uartExternalCreator : this->uartProgrammerCreator,
+                      state.emplace(*this->bootloaderOnExternalUart ? this->uartExternalCreator : this->uartProgrammerCreator, this->page.Address(),
                           [this](infra::BoundedConstString reason)
                           {
                               receptorResetTarget.Fail(reason);
@@ -55,7 +55,7 @@ namespace main_
 
         struct State
         {
-            State(UartCreator& uartCreator, const infra::Function<void(infra::BoundedConstString reason)>& onError)
+            State(UartCreator& uartCreator, std::optional<uint32_t> binaryStartAddress, const infra::Function<void(infra::BoundedConstString reason)>& onError)
                 : onError(onError)
                 , serial{ uartCreator, []()
                     {
@@ -69,7 +69,7 @@ namespace main_
                           Identify();
                       },
                       onError)
-                , receptor(onError)
+                , receptor(binaryStartAddress, onError)
             {}
 
             void Stop()

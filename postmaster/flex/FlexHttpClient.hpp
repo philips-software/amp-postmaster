@@ -12,7 +12,7 @@ namespace application
         : private services::HttpClientBasic
     {
     public:
-        FlexHttpClient(infra::BoundedString url, uint16_t port, services::HttpClientConnector& connector, const std::vector<uint8_t>& firmware, services::HttpClientWebSocketInitiation& webSocketInitiation, services::Tracer& tracer);
+        FlexHttpClient(infra::BoundedString url, uint16_t port, services::HttpClientConnector& connector, const std::vector<uint8_t>& firmware, const std::string& address, services::HttpClientWebSocketInitiation& webSocketInitiation, services::Tracer& tracer);
 
     protected:
         // Implementation of HttpClientBasic
@@ -28,6 +28,7 @@ namespace application
 
     private:
         std::vector<uint8_t> firmware;
+        std::string address;
         services::HttpClientWebSocketInitiation& webSocketInitiation;
         services::Tracer& tracer;
 

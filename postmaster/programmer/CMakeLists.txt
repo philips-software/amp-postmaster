@@ -21,6 +21,8 @@ target_sources(postmaster.programmer PRIVATE
     FlashImageWriter.hpp
     HttpPageFirmware.cpp
     HttpPageFirmware.hpp
+    IntelHexParser.cpp
+    IntelHexParser.hpp
     TargetFlash.cpp
     TargetFlash.hpp
     TargetUartConnection.cpp

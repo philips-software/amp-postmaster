@@ -3,6 +3,8 @@
 
 #include "postmaster/programmer/FirmwareReceptor.hpp"
 #include "services/network/HttpServer.hpp"
+#include <cstdint>
+#include <optional>
 
 namespace application
 {
@@ -15,6 +17,9 @@ namespace application
         void SetReceptor(FirmwareReceptor& newReceptor);
         void ResetReceptor(infra::BoundedConstString reason);
 
+        // The address query parameter of the current request, such as ?address=0x08008000
+        std::optional<uint32_t> Address() const;
+
         // Implementation of HttpPage
         virtual bool ServesRequest(const infra::Tokenizer& pathTokens) const override;
         virtual void RequestReceived(services::HttpRequestParser& parser, services::HttpServerConnection& connection) override;
@@ -22,6 +27,7 @@ namespace application
         virtual void Close() override;
 
     private:
+        bool ParseQuery(infra::BoundedConstString query);
         void ReaderUnreferenced();
         void ReceptionDone();
 
@@ -41,6 +47,7 @@ namespace application
 
         services::HttpServerConnection* connection = nullptr;
         bool active = false;
+        std::optional<uint32_t> address;
 
         infra::SharedPtr<infra::StreamReaderWithRewinding> reader;
         infra::AccessedBySharedPtr access{ [this]()

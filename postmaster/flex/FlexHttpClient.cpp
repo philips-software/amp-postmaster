@@ -2,9 +2,10 @@
 
 namespace application
 {
-    FlexHttpClient::FlexHttpClient(infra::BoundedString url, uint16_t port, services::HttpClientConnector& connector, const std::vector<uint8_t>& firmware, services::HttpClientWebSocketInitiation& webSocketInitiation, services::Tracer& tracer)
+    FlexHttpClient::FlexHttpClient(infra::BoundedString url, uint16_t port, services::HttpClientConnector& connector, const std::vector<uint8_t>& firmware, const std::string& address, services::HttpClientWebSocketInitiation& webSocketInitiation, services::Tracer& tracer)
         : HttpClientBasic(url, port, connector, std::chrono::minutes(10), services::noAutoConnect)
         , firmware(firmware)
+        , address(address)
         , webSocketInitiation(webSocketInitiation)
         , tracer(tracer)
     {
@@ -27,6 +28,11 @@ namespace application
         tracer.Trace() << "Uploading firmware";
         infra::BoundedString path = Path();
         path += "/firmware/target";
+        if (!address.empty())
+        {
+            path += "?address=";
+            path += address;
+        }
 
         httpClient = &Subject();
         httpClient->Post(path, infra::ByteRangeAsString(infra::MakeRange(firmware)), Headers());

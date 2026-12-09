@@ -27,9 +27,10 @@ int main(int argc, const char* argv[], const char* env[])
     args::ArgumentParser parser("Firmware Lifecycle and ECHO eXchange");
     args::Group positionals(parser, "Positional arguments:");
     args::Positional<std::string> urlArgument(positionals, "url", "Postmaster url to connect to", args::Options::Required);
-    args::Positional<std::string> firmwareArgument(positionals, "firmware", "Binary firmware with which the target attached to Postmaster is upgraded");
+    args::Positional<std::string> firmwareArgument(positionals, "firmware", "Binary or Intel HEX firmware with which the target attached to Postmaster is upgraded");
     args::Group flags(parser, "Optional flags:");
     args::ValueFlag<std::string> passwordArgument(flags, "password", "Password of Postmaster", { 'p', "password" });
+    args::ValueFlag<std::string> addressArgument(flags, "address", "Start address of a binary firmware, for example 0x080CE000. Intel HEX firmware contains its own addresses", { 'a', "address" });
     args::HelpFlag help(parser, "help", "display this help menu.", { 'h', "help" });
 
     try
@@ -37,6 +38,7 @@ int main(int argc, const char* argv[], const char* env[])
         std::string firmwareArg = Env("POSTMASTER_FIRMWARE");
         std::string urlArg = Env("POSTMASTER_IP");
         std::string passwordArg = Env("POSTMASTER_PASSWORD");
+        std::string addressArg = Env("POSTMASTER_ADDRESS");
 
         if (firmwareArg.empty() && urlArg.empty())
         {
@@ -44,6 +46,7 @@ int main(int argc, const char* argv[], const char* env[])
             firmwareArg = args::get(firmwareArgument);
             urlArg = args::get(urlArgument);
             passwordArg = args::get(passwordArgument);
+            addressArg = args::get(addressArgument);
         }
 
         static hal::TimerServiceGeneric timerService;
@@ -62,7 +65,7 @@ int main(int argc, const char* argv[], const char* env[])
             webSocketFactory, randomDataGenerator, services::noAutoConnect);
         static application::HttpClientAuthenticationDigest::WithMaxHeaders<10> clientAuthentication{ passwordArg, randomDataGenerator };
         static services::HttpClientAuthenticationConnector clientAuthenticationConnector{ connector, clientAuthentication };
-        static application::FlexHttpClient httpClient(httpUrl, services::PortFromUrl(httpUrl).value_or(80), clientAuthenticationConnector, firmware, webSocketInitiation, tracer.tracer);
+        static application::FlexHttpClient httpClient(httpUrl, services::PortFromUrl(httpUrl).value_or(80), clientAuthenticationConnector, firmware, addressArg, webSocketInitiation, tracer.tracer);
 
         network.ExecuteUntil([&]()
             {
