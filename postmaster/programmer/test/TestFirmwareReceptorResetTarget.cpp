@@ -7,6 +7,7 @@
 #include "postmaster/programmer/test/FirmwareReceptorMock.hpp"
 #include "postmaster/programmer/test/StreamReaderClaimingData.hpp"
 #include "gmock/gmock.h"
+#include <string>
 
 class FirmwareReceptorResetTargetTest
     : public testing::Test
@@ -184,6 +185,26 @@ TEST_F(FirmwareReceptorResetTargetTest, after_failure_data_is_discarded_and_erro
 
     ReleaseReset();
     EXPECT_EQ("NACK received", receptor.Error());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, reason_of_failure_is_kept_after_its_source_is_gone)
+{
+    StartBootloader();
+
+    std::string reason = "Timeout writing memory";
+    EXPECT_CALL(delegateCreator, Destructed());
+    receptor.Fail(infra::BoundedConstString(reason.data(), reason.size()));
+    reason.assign(reason.size(), 'x');
+
+    EXPECT_CALL(boot0, ResetConfig());
+    EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+
+    ReleaseReset();
+    EXPECT_EQ("Timeout writing memory", receptor.Error());
 }
 
 TEST_F(FirmwareReceptorResetTargetTest, failure_while_stopping_finishes_reception)

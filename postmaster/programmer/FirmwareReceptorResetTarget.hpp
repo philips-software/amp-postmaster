@@ -39,7 +39,8 @@ namespace application
 
         bool starting = false;
         bool stopping = false;
-        std::optional<infra::BoundedConstString> error;
+        // A copy, since the reason may be stored in the delegate, which is destroyed before the reception results in the error
+        std::optional<infra::BoundedString::WithStorage<48>> error;
 
         infra::TimerSingleShot timer;
         infra::SharedPtr<infra::StreamReaderWithRewinding> saveReader;
