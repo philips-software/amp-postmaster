@@ -2,6 +2,7 @@
 #include "infra/stream/ByteInputStream.hpp"
 #include "infra/util/test_helper/MockCallback.hpp"
 #include "postmaster/programmer/FirmwareReceptorToTargetFlash.hpp"
+#include "postmaster/programmer/test/StreamReaderClaimingData.hpp"
 #include "gmock/gmock.h"
 #include <string>
 
@@ -97,51 +98,10 @@ TEST_F(FirmwareReceptorToTargetFlashTest, binary_image_is_written_from_its_start
 
 TEST_F(FirmwareReceptorToTargetFlashTest, reader_that_yields_no_data_is_released)
 {
-    class ReaderClaimingData
-        : public infra::StreamReaderWithRewinding
-    {
-    public:
-        void Extract(infra::ByteRange range, infra::StreamErrorPolicy& errorPolicy) override
-        {}
-
-        uint8_t Peek(infra::StreamErrorPolicy& errorPolicy) override
-        {
-            return 0;
-        }
-
-        infra::ConstByteRange ExtractContiguousRange(std::size_t max) override
-        {
-            return {};
-        }
-
-        infra::ConstByteRange PeekContiguousRange(std::size_t start) override
-        {
-            return {};
-        }
-
-        bool Empty() const override
-        {
-            return false;
-        }
-
-        std::size_t Available() const override
-        {
-            return 1;
-        }
-
-        std::size_t ConstructSaveMarker() const override
-        {
-            return 0;
-        }
-
-        void Rewind(std::size_t marker) override
-        {}
-    };
-
     Create(0x08000000);
     receptor->FlashAvailable(flash);
 
-    ReaderClaimingData reader;
+    application::StreamReaderClaimingData reader;
     receptor->DataReceived(access.MakeShared<infra::StreamReaderWithRewinding>(reader));
     EXPECT_TRUE(released);
 }
