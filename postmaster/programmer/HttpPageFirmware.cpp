@@ -70,20 +70,28 @@ namespace application
         return pathTokens.TokenAndRest(0) == path;
     }
 
+    // Besides address, the query may contain the password p of AuthenticatedHttpPage
     bool HttpPageFirmware::ParseQuery(infra::BoundedConstString query)
     {
-        static const infra::BoundedConstString addressKey = "address=";
-
         address = std::nullopt;
 
-        if (query.empty())
-            return true;
+        infra::Tokenizer parameters(query, '&');
+        for (std::size_t i = 0; i != parameters.Size(); ++i)
+        {
+            infra::Tokenizer keyAndValue(parameters.Token(i), '=');
+            auto key = keyAndValue.Token(0);
 
-        if (query.substr(0, addressKey.size()) != addressKey)
-            return false;
+            if (key == "address")
+            {
+                address = ParseNumber(keyAndValue.TokenAndRest(1));
+                if (!address)
+                    return false;
+            }
+            else if (key != "p")
+                return false;
+        }
 
-        address = ParseNumber(query.substr(addressKey.size()));
-        return address != std::nullopt;
+        return true;
     }
 
     void HttpPageFirmware::RequestReceived(services::HttpRequestParser& parser, services::HttpServerConnection& connection)

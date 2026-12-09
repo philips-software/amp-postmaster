@@ -75,9 +75,15 @@ TEST_F(HttpPageFirmwareTest, address_may_be_decimal)
     EXPECT_EQ(0x08008000, page.Address());
 }
 
+TEST_F(HttpPageFirmwareTest, password_in_the_query_is_accepted)
+{
+    StartReception("p=secret&address=0x08008000");
+    EXPECT_EQ(0x08008000, page.Address());
+}
+
 TEST_F(HttpPageFirmwareTest, invalid_query_is_a_bad_request)
 {
-    for (auto query : { "adress=0x08008000", "address=", "address=0x", "address=0x1g", "address=0x100000000" })
+    for (auto query : { "adress=0x08008000", "address=", "address", "address=0x", "address=0x1g", "address=0x100000000", "address=1&x=2" })
     {
         parser.query = infra::BoundedConstString(query);
 
