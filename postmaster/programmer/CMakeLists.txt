@@ -6,6 +6,7 @@ target_include_directories(postmaster.programmer PUBLIC
 )
 
 target_sources(postmaster.programmer PRIVATE
+    BootloaderConnector.hpp
     FirmwareReceptor.hpp
     FirmwareReceptorReporting.cpp
     FirmwareReceptorReporting.hpp
@@ -19,6 +20,8 @@ target_sources(postmaster.programmer PRIVATE
     FirmwareReceptorToTargetFlash.hpp
     FlashImageWriter.cpp
     FlashImageWriter.hpp
+    FusOperation.cpp
+    FusOperation.hpp
     HttpPageFirmware.cpp
     HttpPageFirmware.hpp
     IntelHexParser.cpp

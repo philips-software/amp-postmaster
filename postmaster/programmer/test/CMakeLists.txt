@@ -18,6 +18,7 @@ target_sources(postmaster.programmer.test PRIVATE
     TestFirmwareReceptorResetTarget.cpp
     TestFirmwareReceptorToTargetFlash.cpp
     TestFlashImageWriter.cpp
+    TestFusOperation.cpp
     TestHttpPageFirmware.cpp
     TestIntelHexParser.cpp
     TestTargetFlash.cpp

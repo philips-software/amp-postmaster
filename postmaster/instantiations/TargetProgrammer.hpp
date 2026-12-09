@@ -57,13 +57,7 @@ namespace main_
         {
             State(UartCreator& uartCreator, std::optional<uint32_t> binaryStartAddress, const infra::Function<void(infra::BoundedConstString reason)>& onError)
                 : onError(onError)
-                , serial{ uartCreator, []()
-                    {
-                        UartConfig config;
-                        config.baudrate = 57600;
-                        config.parity = UartConfig::Parity::even;
-                        return config;
-                    }() }
+                , serial{ uartCreator, BootloaderUartConfig() }
                 , communicator(*serial, [this]()
                       {
                           Identify();

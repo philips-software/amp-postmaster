@@ -15,6 +15,7 @@ namespace main_
         , selfProgrammer{ selfFirmwarePage.page, upgradeFlash, reset, receivingSelf }
         , targetFirmwarePage{ authentication, "firmware/target" }
         , targetProgrammer{ uartProgrammerCreator, uartExternalCreator, bootloaderOnExternalUart, targetFirmwarePage.page, resetTarget, boot0, receivingTarget }
+        , targetFus{ uartProgrammerCreator, uartExternalCreator, bootloaderOnExternalUart, authentication, resetTarget, boot0 }
         , targetUartProgrammer{ authentication, "target/uart/programmer", uartProgrammerCreator }
         , targetUartExternal{ authentication, "target/uart/external", uartExternalCreator }
         , targetUartEchoProgrammer{ authentication, "target/echo/programmer", uartProgrammerCreator }
@@ -22,6 +23,9 @@ namespace main_
     {
         server.AddPage(selfFirmwarePage);
         server.AddPage(targetFirmwarePage);
+        server.AddPage(targetFus.deleteWirelessStack.page);
+        server.AddPage(targetFus.upgradeWirelessStack.page);
+        server.AddPage(targetFus.startWirelessStack.page);
         server.AddPage(targetUartProgrammer.page);
         server.AddPage(targetUartExternal.page);
         server.AddPage(targetUartEchoProgrammer.page);

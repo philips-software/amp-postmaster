@@ -22,6 +22,15 @@ namespace main_
     };
 
     using UartCreator = infra::CreatorBase<hal::SerialCommunication, void(const UartConfig& config)>;
+
+    // The UART of an STM32 bootloader uses even parity
+    constexpr UartConfig BootloaderUartConfig()
+    {
+        UartConfig config;
+        config.baudrate = 57600;
+        config.parity = UartConfig::Parity::even;
+        return config;
+    }
 }
 
 #endif

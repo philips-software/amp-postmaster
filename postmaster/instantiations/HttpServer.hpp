@@ -4,6 +4,7 @@
 #include "postmaster/application/HttpPageDiscovery.hpp"
 #include "postmaster/instantiations/HttpServerFrontEnd.hpp"
 #include "postmaster/instantiations/SelfProgrammer.hpp"
+#include "postmaster/instantiations/TargetFus.hpp"
 #include "postmaster/instantiations/TargetProgrammer.hpp"
 #include "postmaster/instantiations/TargetUart.hpp"
 #include "postmaster/instantiations/TargetUartEcho.hpp"
@@ -28,6 +29,7 @@ namespace main_
 
         application::AuthenticatedHttpPage::WithPage<application::HttpPageFirmware> targetFirmwarePage;
         main_::TargetProgrammer targetProgrammer;
+        main_::TargetFus targetFus;
 
         main_::TargetUart targetUartProgrammer;
         main_::TargetUart targetUartExternal;

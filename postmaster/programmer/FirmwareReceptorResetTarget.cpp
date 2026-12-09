@@ -44,8 +44,14 @@ namespace application
                                 delegate.emplace(delegateCreator);
                                 (*delegate)->ReceptionStarted();
 
+                                // The reception stops only after the reader is released, which may happen during DataReceived
                                 if (saveReader != nullptr)
-                                    DataReceived(std::move(saveReader));
+                                {
+                                    auto reader = std::move(saveReader);
+                                    DataReceived(std::move(reader));
+                                }
+                                else if (stopping)
+                                    StopDelegate();
                             });
                     });
             });
@@ -57,7 +63,8 @@ namespace application
         {
             // A reader may claim to have data, yet not yield it; the next reader then contains that data
             while (!reader->ExtractContiguousRange(std::numeric_limits<uint32_t>::max()).empty())
-            {}
+            {
+            }
         }
         else if (starting)
             saveReader = std::move(reader);
@@ -70,6 +77,18 @@ namespace application
         this->onDone = onDone;
         stopping = true;
 
+        // Without data, the reception may stop before the bootloader started; the delegate is then stopped once created
+        if (!starting)
+            StopDelegate();
+    }
+
+    std::optional<infra::BoundedConstString> FirmwareReceptorResetTarget::Error() const
+    {
+        return error;
+    }
+
+    void FirmwareReceptorResetTarget::StopDelegate()
+    {
         if (delegate)
             (*delegate)->ReceptionStopped([this]()
                 {
@@ -77,11 +96,6 @@ namespace application
                 });
         else
             ResetTargetToApplication();
-    }
-
-    std::optional<infra::BoundedConstString> FirmwareReceptorResetTarget::Error() const
-    {
-        return error;
     }
 
     void FirmwareReceptorResetTarget::ResetTargetToApplication()

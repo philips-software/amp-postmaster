@@ -13,7 +13,7 @@ class FirmwareReceptorResetTargetTest
     , public infra::ClockFixture
 {
 public:
-    void StartBootloader()
+    void ResetIntoBootloader()
     {
         EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
         EXPECT_CALL(boot0, Config(hal::PinConfigType::output, true));
@@ -24,6 +24,11 @@ public:
 
         EXPECT_CALL(reset, ResetConfig());
         ForwardTime(std::chrono::milliseconds(1));
+    }
+
+    void StartBootloader()
+    {
+        ResetIntoBootloader();
 
         EXPECT_CALL(delegateCreator, Constructed());
         EXPECT_CALL(delegate, ReceptionStarted());
@@ -68,6 +73,74 @@ TEST_F(FirmwareReceptorResetTargetTest, programs_target_in_bootloader_and_resets
 
     ReleaseReset();
     EXPECT_EQ(std::nullopt, receptor.Error());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, reception_that_stops_before_bootloader_started_stops_delegate_once_created)
+{
+    ResetIntoBootloader();
+    receptor.ReceptionStopped([this]()
+        {
+            onDone.callback();
+        });
+
+    infra::Function<void()> delegateDone;
+    EXPECT_CALL(delegateCreator, Constructed());
+    EXPECT_CALL(delegate, ReceptionStarted());
+    EXPECT_CALL(delegate, ReceptionStopped(testing::_)).WillOnce(testing::SaveArg<0>(&delegateDone));
+    ForwardTime(std::chrono::milliseconds(100));
+
+    ExpectResetToApplication();
+    delegateDone();
+
+    ReleaseReset();
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, data_received_before_bootloader_started_is_released_after_delegate_received_it)
+{
+    ResetIntoBootloader();
+
+    bool released = false;
+    infra::AccessedBySharedPtr access{ [&released]()
+        {
+            released = true;
+        } };
+    std::array<uint8_t, 4> data{ 1, 2, 3, 4 };
+    infra::ByteInputStreamReader reader(data);
+    receptor.DataReceived(access.MakeShared<infra::StreamReaderWithRewinding>(reader));
+
+    EXPECT_CALL(delegateCreator, Constructed());
+    EXPECT_CALL(delegate, ReceptionStarted());
+    EXPECT_CALL(delegate, DataReceived(testing::_));
+    ForwardTime(std::chrono::milliseconds(100));
+    EXPECT_TRUE(released);
+
+    EXPECT_CALL(delegateCreator, Destructed());
+    EXPECT_CALL(boot0, ResetConfig());
+}
+
+TEST_F(FirmwareReceptorResetTargetTest, reception_that_stops_while_delegate_receives_saved_data_stops_delegate_once)
+{
+    ResetIntoBootloader();
+
+    std::array<uint8_t, 4> data{ 1, 2, 3, 4 };
+    infra::ByteInputStreamReader reader(data);
+    receptor.DataReceived(infra::UnOwnedSharedPtr<infra::StreamReaderWithRewinding>(reader));
+
+    EXPECT_CALL(delegateCreator, Constructed());
+    EXPECT_CALL(delegate, ReceptionStarted());
+    EXPECT_CALL(delegate, DataReceived(testing::_)).WillOnce([this](infra::SharedPtr<infra::StreamReaderWithRewinding>&& reader)
+        {
+            reader = nullptr;
+            receptor.ReceptionStopped([this]()
+                {
+                    onDone.callback();
+                });
+        });
+    EXPECT_CALL(delegate, ReceptionStopped(testing::_));
+    ForwardTime(std::chrono::milliseconds(100));
+
+    EXPECT_CALL(delegateCreator, Destructed());
+    EXPECT_CALL(boot0, ResetConfig());
 }
 
 TEST_F(FirmwareReceptorResetTargetTest, after_failure_a_reader_without_data_is_released)

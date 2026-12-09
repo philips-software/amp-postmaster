@@ -1,3 +1,6 @@
+#ifndef POSTMASTER_PROGRAMMER_FIRMWARE_RECEPTOR_RESET_TARGET_HPP
+#define POSTMASTER_PROGRAMMER_FIRMWARE_RECEPTOR_RESET_TARGET_HPP
+
 #include "hal/interfaces/Gpio.hpp"
 #include "infra/timer/Timer.hpp"
 #include "infra/util/AutoResetFunction.hpp"
@@ -21,6 +24,7 @@ namespace application
         std::optional<infra::BoundedConstString> Error() const override;
 
     private:
+        void StopDelegate();
         void ResetTargetToApplication();
 
     private:
@@ -43,3 +47,5 @@ namespace application
         infra::AutoResetFunction<void()> onDone;
     };
 }
+
+#endif
