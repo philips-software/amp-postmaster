@@ -131,9 +131,11 @@ int main()
     static infra::BoundedString::WithStorage<32> hostname{ "postmaster-abc" };
     static infra::BoundedString::WithStorage<64> attributes{ "amp-example" };
     static infra::BoundedString::WithStorage<64> password{ "" };
+    static bool bootloaderOnExternalUart = false;
     static services::ConfigurationStoreAccess<infra::BoundedString> hostnameAccess{ configurationStore, hostname };
     static services::ConfigurationStoreAccess<infra::BoundedString> attributesAccess{ configurationStore, attributes };
     static services::ConfigurationStoreAccess<infra::BoundedString> passwordAccess{ configurationStore, password };
+    static services::ConfigurationStoreAccess<bool> bootloaderOnExternalUartAccess{ configurationStore, bootloaderOnExternalUart };
 
     infra::Creator<hal::SerialCommunication, hal::UartWindows, void(const main_::UartConfig& config)> serialCreator([](std::optional<hal::UartWindows>& value, const main_::UartConfig& config)
         {
@@ -148,7 +150,7 @@ int main()
     static GpioPinStub resetTarget;
     static GpioPinStub boot0;
     static application::Authentication authentication{ passwordAccess, randomDataGenerator };
-    static main_::HttpServer httpServer{ networkAdapter.ConnectionFactory(), hostnameAccess, attributesAccess, passwordAccess, authentication, mdnsDiscovery.discovery, serialCreator, serialCreator, flash, reset, [](bool open, services::IPAddress address) {}, [](bool receiving) {}, [](bool receiving) {}, resetTarget, boot0 };
+    static main_::HttpServer httpServer{ networkAdapter.ConnectionFactory(), hostnameAccess, attributesAccess, passwordAccess, bootloaderOnExternalUartAccess, authentication, mdnsDiscovery.discovery, serialCreator, serialCreator, flash, reset, [](bool open, services::IPAddress address) {}, [](bool receiving) {}, [](bool receiving) {}, resetTarget, boot0 };
     static main_::EchoServer echoServer{ networkAdapter.ConnectionFactory(), serialCreator, 1235 };
     static main_::SingleConnectionLink link(httpServer.server, echoServer.listener);
 

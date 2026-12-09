@@ -15,10 +15,14 @@ target_sources(postmaster.programmer PRIVATE
     FirmwareReceptorResetWhenDone.hpp
     FirmwareReceptorToFlash.cpp
     FirmwareReceptorToFlash.hpp
-    FlashAligner.cpp
-    FlashAligner.hpp
+    FirmwareReceptorToTargetFlash.cpp
+    FirmwareReceptorToTargetFlash.hpp
+    FlashImageWriter.cpp
+    FlashImageWriter.hpp
     HttpPageFirmware.cpp
     HttpPageFirmware.hpp
+    TargetFlash.cpp
+    TargetFlash.hpp
     TargetUartConnection.cpp
     TargetUartConnection.hpp
 )

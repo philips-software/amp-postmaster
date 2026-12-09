@@ -17,6 +17,7 @@ namespace main_
     {
         HttpServerFrontEnd(services::ConnectionFactory& connectionFactory, services::ConfigurationStoreAccess<infra::BoundedString>& hostname,
             services::ConfigurationStoreAccess<infra::BoundedString>& attributes, services::ConfigurationStoreAccess<infra::BoundedString>& password,
+            services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart,
             application::Authentication& authentication, const infra::Function<void(bool open, services::IPAddress address)>& reporter, const infra::Function<void(bool receiving)>& receivingTarget, const infra::Function<void(bool receiving)>& receivingSelf);
 
         void Stop(const infra::Function<void()>& onDone) override

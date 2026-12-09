@@ -6,34 +6,33 @@
 #include "postmaster/instantiations/UartCreator.hpp"
 #include "postmaster/programmer/FirmwareReceptorReporting.hpp"
 #include "postmaster/programmer/FirmwareReceptorResetTarget.hpp"
-#include "postmaster/programmer/FirmwareReceptorToFlash.hpp"
-#include "postmaster/programmer/FlashAligner.hpp"
+#include "postmaster/programmer/FirmwareReceptorToTargetFlash.hpp"
 #include "postmaster/programmer/HttpPageFirmware.hpp"
-#include "services/st_util/FlashOnStBootloaderCommunicator.hpp"
+#include "postmaster/programmer/TargetFlash.hpp"
 #include "services/st_util/StBootloaderCommunicatorUart.hpp"
+#include "services/util/ConfigurationStore.hpp"
 
 namespace main_
 {
     struct TargetProgrammer
     {
-        TargetProgrammer(UartCreator& uartProgrammerCreator, application::HttpPageFirmware& page, hal::GpioPin& reset, hal::GpioPin& boot0, const infra::Function<void(bool receiving)>& receiving)
+        TargetProgrammer(UartCreator& uartProgrammerCreator, UartCreator& uartExternalCreator, const services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart,
+            application::HttpPageFirmware& page, hal::GpioPin& reset, hal::GpioPin& boot0, const infra::Function<void(bool receiving)>& receiving)
             : uartProgrammerCreator(uartProgrammerCreator)
+            , uartExternalCreator(uartExternalCreator)
+            , bootloaderOnExternalUart(bootloaderOnExternalUart)
             , page(page)
             , receptorResetTarget(reset, boot0, stateCreator)
             , firmwareReceptorReporting(receptorResetTarget, receiving)
             , stateCreator([this]() -> application::FirmwareReceptor&
                   {
                       really_assert(!state);
-                      state.emplace(
-                          this->uartProgrammerCreator, [this]()
-                          {
-                              state->firmwareReceptorToFlash.FlashInitializationDone();
-                          },
+                      state.emplace(*this->bootloaderOnExternalUart ? this->uartExternalCreator : this->uartProgrammerCreator,
                           [this](infra::BoundedConstString reason)
                           {
                               receptorResetTarget.Fail(reason);
                           });
-                      return state->firmwareReceptorToFlash;
+                      return state->receptor;
                   },
                   [this]()
                   {
@@ -56,15 +55,21 @@ namespace main_
 
         struct State
         {
-            State(UartCreator& uartProgrammerCreator, const infra::Function<void()>& onInitialized, const infra::Function<void(infra::BoundedConstString reason)>& onError)
-                : serial{ uartProgrammerCreator, []()
+            State(UartCreator& uartCreator, const infra::Function<void(infra::BoundedConstString reason)>& onError)
+                : onError(onError)
+                , serial{ uartCreator, []()
                     {
                         UartConfig config;
                         config.baudrate = 57600;
                         config.parity = UartConfig::Parity::even;
                         return config;
                     }() }
-                , communicator(*serial, onInitialized, onError)
+                , communicator(*serial, [this]()
+                      {
+                          Identify();
+                      },
+                      onError)
+                , receptor(onError)
             {}
 
             void Stop()
@@ -72,19 +77,28 @@ namespace main_
                 communicator.Stop();
             }
 
-            infra::ProxyCreator<UartCreator&> serial;
+            void Identify()
+            {
+                communicator.GetId([this](uint16_t productId)
+                    {
+                        auto flash = targetFlash.Create(productId, communicator);
+                        if (flash != nullptr)
+                            receptor.FlashAvailable(*flash);
+                        else
+                            onError("Target not supported");
+                    });
+            }
 
+            infra::Function<void(infra::BoundedConstString reason)> onError;
+            infra::ProxyCreator<UartCreator&> serial;
             services::StBootloaderCommunicatorUart communicator;
-            std::array<uint32_t, 12> sectors{ 0x8000, 0x8000, 0x8000, 0x8000, 0x20000, 0x40000, 0x40000, 0x40000, 0x40000, 0x40000, 0x40000, 0x40000 };
-            services::FlashHeterogeneousOnStBootloaderCommunicator communicatorFlash{ sectors, communicator };
-            services::FlashAligner::WithAlignment<16> alignedFlash{ communicatorFlash };
-            application::FirmwareReceptorToFlash firmwareReceptorToFlash{ alignedFlash, [this](const infra::Function<void()>& onDone)
-                {
-                    alignedFlash.Flush(onDone);
-                } };
+            application::TargetFlash targetFlash;
+            application::FirmwareReceptorToTargetFlash receptor;
         };
 
         UartCreator& uartProgrammerCreator;
+        UartCreator& uartExternalCreator;
+        services::ConfigurationStoreAccess<bool> bootloaderOnExternalUart;
         application::HttpPageFirmware& page;
 
         application::FirmwareReceptorResetTarget receptorResetTarget;

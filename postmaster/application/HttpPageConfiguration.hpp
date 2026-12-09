@@ -12,7 +12,8 @@ namespace application
     {
     public:
         HttpPageConfiguration(infra::BoundedConstString path, services::ConfigurationStoreAccess<infra::BoundedString>& hostname,
-            services::ConfigurationStoreAccess<infra::BoundedString>& attributes, services::ConfigurationStoreAccess<infra::BoundedString>& password);
+            services::ConfigurationStoreAccess<infra::BoundedString>& attributes, services::ConfigurationStoreAccess<infra::BoundedString>& password,
+            services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart);
 
         // Implementation of SimpleHttpPage
         virtual bool ServesRequest(const infra::Tokenizer& pathTokens) const override;
@@ -28,6 +29,7 @@ namespace application
         services::ConfigurationStoreAccess<infra::BoundedString> hostname;
         services::ConfigurationStoreAccess<infra::BoundedString> attributes;
         services::ConfigurationStoreAccess<infra::BoundedString> password;
+        services::ConfigurationStoreAccess<bool> bootloaderOnExternalUart;
     };
 }
 

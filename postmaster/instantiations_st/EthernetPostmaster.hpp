@@ -20,10 +20,11 @@ namespace main_
             , hostname{ configuration.store, configuration.store.Configuration().hostname }
             , attributes{ configuration.store, configuration.store.Configuration().attributes }
             , password{ configuration.store, configuration.store.Configuration().password }
+            , bootloaderOnExternalUart{ configuration.store, configuration.store.Configuration().bootloaderOnExternalUart }
             , authentication{ password, randomDataGenerator }
             , networkCreator([this](std::optional<main_::NetworkConnected>& value, services::LightweightIp& lightweightIp)
                   {
-                      value.emplace(lightweightIp, hostname, attributes, password, authentication, this->upgradePack, this->uartProgrammerCreator, this->uartExternalCreator, this->reset, this->viewStatus);
+                      value.emplace(lightweightIp, hostname, attributes, password, bootloaderOnExternalUart, authentication, this->upgradePack, this->uartProgrammerCreator, this->uartExternalCreator, this->reset, this->viewStatus);
                   })
             , zeroTerminatedHostname([&configuration]()
                   {
@@ -46,6 +47,7 @@ namespace main_
         services::ConfigurationStoreAccess<infra::BoundedString> hostname;
         services::ConfigurationStoreAccess<infra::BoundedString> attributes;
         services::ConfigurationStoreAccess<infra::BoundedString> password;
+        services::ConfigurationStoreAccess<bool> bootloaderOnExternalUart;
         application::Authentication authentication;
         infra::Creator<services::Stoppable, main_::NetworkConnected, void(services::LightweightIp& lightweightIp)> networkCreator;
 

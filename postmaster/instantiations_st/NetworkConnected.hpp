@@ -17,11 +17,11 @@ namespace main_
     {
         NetworkConnected(services::LightweightIp& lightweightIp, services::ConfigurationStoreAccess<infra::BoundedString>& hostname,
             services::ConfigurationStoreAccess<infra::BoundedString>& attributes, services::ConfigurationStoreAccess<infra::BoundedString>& password,
-            application::Authentication& authentication,
+            services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart, application::Authentication& authentication,
             hal::Flash& upgradePack, UartCreator& uartProgrammerCreator, UartCreator& uartExternalCreator, hal::Reset& reset, application::ViewStatus& viewStatus)
             : mdns{ *hostname, lightweightIp, lightweightIp, lightweightIp.GetIPv4Address(), Postmaster::generated::VERSION, Postmaster::generated::VERSION_FULL, *attributes }
             , mdnsDiscovery{ lightweightIp, lightweightIp }
-            , httpServer{ lightweightIp, hostname, attributes, password, authentication, mdnsDiscovery.discovery, uartProgrammerCreator, uartExternalCreator, upgradePack, reset, [&viewStatus](bool open, services::IPAddress address)
+            , httpServer{ lightweightIp, hostname, attributes, password, bootloaderOnExternalUart, authentication, mdnsDiscovery.discovery, uartProgrammerCreator, uartExternalCreator, upgradePack, reset, [&viewStatus](bool open, services::IPAddress address)
                 {
                     viewStatus.SetConnectionOpen(open, address);
                 },

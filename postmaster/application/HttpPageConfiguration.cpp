@@ -6,11 +6,13 @@
 namespace application
 {
     HttpPageConfiguration::HttpPageConfiguration(infra::BoundedConstString path, services::ConfigurationStoreAccess<infra::BoundedString>& hostname,
-        services::ConfigurationStoreAccess<infra::BoundedString>& attributes, services::ConfigurationStoreAccess<infra::BoundedString>& password)
+        services::ConfigurationStoreAccess<infra::BoundedString>& attributes, services::ConfigurationStoreAccess<infra::BoundedString>& password,
+        services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart)
         : path(path)
         , hostname(hostname)
         , attributes(attributes)
         , password(password)
+        , bootloaderOnExternalUart(bootloaderOnExternalUart)
     {}
 
     bool HttpPageConfiguration::ServesRequest(const infra::Tokenizer& pathTokens) const
@@ -25,6 +27,19 @@ namespace application
         else if (parser.Verb() == services::HttpVerb::post)
         {
             infra::JsonObject object(parser.BodyBuffer());
+            if (object.HasKey("bootloader_uart"))
+            {
+                auto uart = object.GetString("bootloader_uart");
+                if (uart != "programmer" && uart != "external")
+                {
+                    connection.SendResponse(services::HttpResponseBadRequest::Instance());
+                    return;
+                }
+
+                *bootloaderOnExternalUart = uart == "external";
+                bootloaderOnExternalUart.Write();
+            }
+
             if (object.HasKey("hostname"))
             {
                 object.GetString("hostname").ToString(*hostname);
@@ -60,6 +75,7 @@ namespace application
 
         configuration.Add("hostname", *hostname);
         configuration.Add("attributes", *attributes);
+        configuration.Add("bootloader_uart", *bootloaderOnExternalUart ? "external" : "programmer");
         configuration.Add("version", Postmaster::generated::VERSION);
         configuration.Add("version_full", Postmaster::generated::VERSION_FULL);
     }

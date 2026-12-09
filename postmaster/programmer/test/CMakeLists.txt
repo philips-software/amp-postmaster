@@ -9,11 +9,14 @@ target_link_libraries(postmaster.programmer.test PUBLIC
     infra.timer_test_helper
     infra.util_test_helper
     services.network_test_doubles
+    services.st_util_doubles
 )
 
 target_sources(postmaster.programmer.test PRIVATE
     FirmwareReceptorMock.hpp
     TestFirmwareReceptorResetTarget.cpp
-    TestFlashAligner.cpp
+    TestFirmwareReceptorToTargetFlash.cpp
+    TestFlashImageWriter.cpp
     TestHttpPageFirmware.cpp
+    TestTargetFlash.cpp
 )

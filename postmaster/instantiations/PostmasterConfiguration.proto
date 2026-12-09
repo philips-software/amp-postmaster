@@ -9,4 +9,5 @@ message Configuration
     string hostname = 1 [(string_size) = 64];
     string attributes = 2 [(string_size) = 64];
     string password = 3 [(string_size) = 64];
+    bool bootloaderOnExternalUart = 4;
 }
