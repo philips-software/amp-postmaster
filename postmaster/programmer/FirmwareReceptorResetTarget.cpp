@@ -14,7 +14,8 @@ namespace application
         if (error || !delegate)
             return;
 
-        error = reason;
+        error.emplace();
+        error->assign(reason.substr(0, error->max_size()));
         delegate = std::nullopt;
 
         if (stopping)
@@ -57,7 +58,8 @@ namespace application
         {
             // A reader may claim to have data, yet not yield it; the next reader then contains that data
             while (!reader->ExtractContiguousRange(std::numeric_limits<uint32_t>::max()).empty())
-            {}
+            {
+            }
         }
         else if (starting)
             saveReader = std::move(reader);
@@ -81,7 +83,10 @@ namespace application
 
     std::optional<infra::BoundedConstString> FirmwareReceptorResetTarget::Error() const
     {
-        return error;
+        if (error)
+            return infra::BoundedConstString(*error);
+        else
+            return std::nullopt;
     }
 
     void FirmwareReceptorResetTarget::ResetTargetToApplication()
