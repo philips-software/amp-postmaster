@@ -14,7 +14,8 @@ namespace application
         if (error || !delegate)
             return;
 
-        error = reason;
+        error.emplace();
+        error->assign(reason.substr(0, error->max_size()));
         delegate = std::nullopt;
 
         if (stopping)
@@ -84,7 +85,10 @@ namespace application
 
     std::optional<infra::BoundedConstString> FirmwareReceptorResetTarget::Error() const
     {
-        return error;
+        if (error)
+            return infra::BoundedConstString(*error);
+        else
+            return std::nullopt;
     }
 
     void FirmwareReceptorResetTarget::StopDelegate()
