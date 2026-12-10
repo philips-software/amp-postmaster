@@ -28,6 +28,7 @@ namespace main_
         main_::SelfProgrammer selfProgrammer;
 
         application::AuthenticatedHttpPage::WithPage<application::HttpPageFirmware> targetFirmwarePage;
+        main_::TargetBootloaderSession targetBootloaderSession;
         main_::TargetProgrammer targetProgrammer;
         main_::TargetFus targetFus;
 

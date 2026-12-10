@@ -3,22 +3,21 @@
 
 #include "infra/event/EventDispatcher.hpp"
 #include "infra/util/Function.hpp"
+#include "postmaster/instantiations/TargetBootloaderSession.hpp"
 #include "postmaster/instantiations/UartCreator.hpp"
 #include "postmaster/programmer/FirmwareReceptorReporting.hpp"
 #include "postmaster/programmer/FirmwareReceptorResetTarget.hpp"
-#include "postmaster/programmer/FirmwareReceptorToTargetFlash.hpp"
 #include "postmaster/programmer/HttpPageFirmware.hpp"
-#include "postmaster/programmer/TargetFlash.hpp"
-#include "services/st_util/StBootloaderCommunicatorUart.hpp"
 #include "services/util/ConfigurationStore.hpp"
 
 namespace main_
 {
     struct TargetProgrammer
     {
-        TargetProgrammer(UartCreator& uartProgrammerCreator, UartCreator& uartExternalCreator, const services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart,
+        TargetProgrammer(TargetBootloaderSession& session, UartCreator& uartProgrammerCreator, UartCreator& uartExternalCreator, const services::ConfigurationStoreAccess<bool>& bootloaderOnExternalUart,
             application::HttpPageFirmware& page, hal::GpioPin& reset, hal::GpioPin& boot0, const infra::Function<void(bool receiving)>& receiving)
-            : uartProgrammerCreator(uartProgrammerCreator)
+            : session(session)
+            , uartProgrammerCreator(uartProgrammerCreator)
             , uartExternalCreator(uartExternalCreator)
             , bootloaderOnExternalUart(bootloaderOnExternalUart)
             , page(page)
@@ -26,22 +25,22 @@ namespace main_
             , firmwareReceptorReporting(receptorResetTarget, receiving)
             , stateCreator([this]() -> application::FirmwareReceptor&
                   {
-                      really_assert(!state);
-                      state.emplace(*this->bootloaderOnExternalUart ? this->uartExternalCreator : this->uartProgrammerCreator, this->page.Address(),
+                      really_assert(std::holds_alternative<std::monostate>(this->session));
+                      auto& state = this->session.emplace<ProgrammingSession>(*this->bootloaderOnExternalUart ? this->uartExternalCreator : this->uartProgrammerCreator, this->page.Address(),
                           [this](infra::BoundedConstString reason)
                           {
                               receptorResetTarget.Fail(reason);
                           });
-                      return state->receptor;
+                      return state.receptor;
                   },
                   [this]()
                   {
-                      state->Stop();
+                      std::get<ProgrammingSession>(this->session).Stop();
                       // The state is not destroyed immediately; any scheduled UART data must first be processed. By scheduling
                       // this as an event, other events are first handled
                       infra::EventDispatcher::Instance().Schedule([this]()
                           {
-                              state = std::nullopt;
+                              this->session.emplace<std::monostate>();
                           });
                   })
         {
@@ -53,43 +52,7 @@ namespace main_
             page.ResetReceptor("Destructing");
         }
 
-        struct State
-        {
-            State(UartCreator& uartCreator, std::optional<uint32_t> binaryStartAddress, const infra::Function<void(infra::BoundedConstString reason)>& onError)
-                : onError(onError)
-                , serial{ uartCreator, BootloaderUartConfig() }
-                , communicator(*serial, [this]()
-                      {
-                          Identify();
-                      },
-                      onError)
-                , receptor(binaryStartAddress, onError)
-            {}
-
-            void Stop()
-            {
-                communicator.Stop();
-            }
-
-            void Identify()
-            {
-                communicator.GetId([this](uint16_t productId)
-                    {
-                        auto flash = targetFlash.Create(productId, communicator);
-                        if (flash != nullptr)
-                            receptor.FlashAvailable(*flash);
-                        else
-                            onError("Target not supported");
-                    });
-            }
-
-            infra::Function<void(infra::BoundedConstString reason)> onError;
-            infra::ProxyCreator<UartCreator&> serial;
-            services::StBootloaderCommunicatorUart communicator;
-            application::TargetFlash targetFlash;
-            application::FirmwareReceptorToTargetFlash receptor;
-        };
-
+        TargetBootloaderSession& session;
         UartCreator& uartProgrammerCreator;
         UartCreator& uartExternalCreator;
         services::ConfigurationStoreAccess<bool> bootloaderOnExternalUart;
@@ -97,7 +60,6 @@ namespace main_
 
         application::FirmwareReceptorResetTarget receptorResetTarget;
         application::FirmwareReceptorReporting firmwareReceptorReporting;
-        std::optional<State> state;
         infra::CreatorExternal<application::FirmwareReceptor, void()> stateCreator;
     };
 }

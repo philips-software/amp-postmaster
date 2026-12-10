@@ -24,6 +24,8 @@ target_sources(postmaster.programmer PRIVATE
     FusOperation.hpp
     HttpPageFirmware.cpp
     HttpPageFirmware.hpp
+    HttpPageFus.cpp
+    HttpPageFus.hpp
     IntelHexParser.cpp
     IntelHexParser.hpp
     TargetFlash.cpp
