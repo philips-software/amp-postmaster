@@ -21,6 +21,7 @@ target_sources(postmaster.instantiations PRIVATE
     Mdns.cpp
     Mdns.hpp
     SelfProgrammer.hpp
+    TargetBootloaderSession.hpp
     TargetFus.hpp
     TargetProgrammer.hpp
     TargetUart.cpp
