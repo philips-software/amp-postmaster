@@ -20,7 +20,8 @@ constexpr hal::SynchronousSpiMasterStm::Config CreateSpiConfig()
 {
     hal::SynchronousSpiMasterStm::Config config;
     config.msbFirst = true;
-    config.baudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
+    // SynchronousSpiMasterStm transmits a byte before it reads the previous one; a slow clock leaves time for that read
+    config.baudRatePrescaler = SPI_BAUDRATEPRESCALER_32;
     return config;
 }
 

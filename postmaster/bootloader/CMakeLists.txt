@@ -32,4 +32,7 @@ halst_target_linker_scripts(TARGET postmaster.bootloader LINKER_SCRIPTS
 
 halst_target_default_init(postmaster.bootloader)
 
+# Only assembly of hal_st's Default_Handler_Forwarded refers to DefaultHandlerImpl, so link-time optimization discards it
+target_link_options(postmaster.bootloader PRIVATE -Wl,--undefined=DefaultHandlerImpl)
+
 emil_generate_artifacts(TARGET postmaster.bootloader BIN HEX MAP)
