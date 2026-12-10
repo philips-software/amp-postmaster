@@ -6,8 +6,11 @@ target_link_libraries(postmaster.programmer.test PUBLIC
     gmock_main
     postmaster.programmer
     hal.interfaces_test_doubles
+    services.network_test_doubles
 )
 
 target_sources(postmaster.programmer.test PRIVATE
+    FirmwareReceptorMock.hpp
     TestFlashAligner.cpp
+    TestHttpPageFirmware.cpp
 )

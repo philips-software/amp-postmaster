@@ -36,6 +36,7 @@ namespace application
             if (receptor != nullptr)
             {
                 this->connection = &connection;
+                remainingContent = parser.ContentLength();
                 receptor->ReceptionStarted();
                 active = true;
             }
@@ -49,39 +50,45 @@ namespace application
         if (receptor != nullptr)
         {
             this->reader = std::move(reader);
+            availableInReader = this->reader->Available();
             receptor->DataReceived(access.MakeShared(*this->reader));
         }
     }
 
+    // The page holds the last reader of a request until it responds, so the server closes the page only when the connection closes
     void HttpPageFirmware::Close()
     {
-        active = false;
+        connection = nullptr;
 
-        if (receptor != nullptr && !access.Referenced())
-        {
-            receptor->ReceptionStopped([this]()
-                {
-                    if (connection != nullptr)
-                        connection->SendResponse(services::httpResponseNoContent);
-                    connection = nullptr;
-                });
-        }
-        else
-            connection = nullptr;
+        if (active && !access.Referenced())
+            StopReception();
+
+        active = false;
     }
 
     void HttpPageFirmware::ReaderUnreferenced()
     {
-        if (!active)
-        {
-            receptor->ReceptionStopped([this]()
-                {
-                    if (connection != nullptr)
-                        connection->SendResponse(services::httpResponseNoContent);
-                });
-        }
+        if (remainingContent)
+            *remainingContent -= availableInReader - reader->Available();
 
-        reader = nullptr;
+        if (!active || remainingContent == 0)
+            StopReception();
+        else
+            reader = nullptr;
+    }
+
+    void HttpPageFirmware::StopReception()
+    {
+        active = false;
+
+        receptor->ReceptionStopped([this]()
+            {
+                if (connection != nullptr)
+                    connection->SendResponse(services::httpResponseNoContent);
+
+                connection = nullptr;
+                reader = nullptr;
+            });
     }
 
     HttpPageFirmware::HttpResponseNoReceptor::HttpResponseNoReceptor(infra::BoundedConstString reason)

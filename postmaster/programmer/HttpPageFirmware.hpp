@@ -23,6 +23,7 @@ namespace application
 
     private:
         void ReaderUnreferenced();
+        void StopReception();
 
     private:
         class HttpResponseNoReceptor
@@ -39,6 +40,8 @@ namespace application
 
         services::HttpServerConnection* connection = nullptr;
         bool active = false;
+        std::optional<uint32_t> remainingContent;
+        std::size_t availableInReader = 0;
 
         infra::SharedPtr<infra::StreamReaderWithRewinding> reader;
         infra::AccessedBySharedPtr access{ [this]()
