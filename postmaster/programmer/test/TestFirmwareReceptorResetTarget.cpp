@@ -76,6 +76,27 @@ TEST_F(FirmwareReceptorResetTargetTest, programs_target_in_bootloader_and_resets
     EXPECT_EQ(std::nullopt, receptor.Error());
 }
 
+TEST_F(FirmwareReceptorResetTargetTest, restart_resets_target_into_its_bootloader_again)
+{
+    StartBootloader();
+
+    testing::StrictMock<infra::MockCallback<void()>> onRestarted;
+    EXPECT_CALL(reset, Config(hal::PinConfigType::output, false));
+    receptor.RestartTarget([&onRestarted]()
+        {
+            onRestarted.callback();
+        });
+
+    EXPECT_CALL(reset, ResetConfig());
+    ForwardTime(std::chrono::milliseconds(10));
+
+    EXPECT_CALL(onRestarted, callback());
+    ForwardTime(std::chrono::milliseconds(100));
+
+    EXPECT_CALL(delegateCreator, Destructed());
+    EXPECT_CALL(boot0, ResetConfig());
+}
+
 TEST_F(FirmwareReceptorResetTargetTest, reception_that_stops_before_bootloader_started_stops_delegate_once_created)
 {
     ResetIntoBootloader();

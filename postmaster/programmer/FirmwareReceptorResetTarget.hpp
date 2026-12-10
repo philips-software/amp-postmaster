@@ -18,6 +18,9 @@ namespace application
         // Stops programming; the remaining data is discarded and the reception results in an error
         void Fail(infra::BoundedConstString reason);
 
+        // While the delegate programs the target, resets the target, which then starts its bootloader again
+        void RestartTarget(const infra::Function<void()>& onRestarted);
+
         void ReceptionStarted() override;
         void DataReceived(infra::SharedPtr<infra::StreamReaderWithRewinding>&& reader) override;
         void ReceptionStopped(const infra::Function<void()>& onDone) override;
@@ -46,6 +49,7 @@ namespace application
         infra::SharedPtr<infra::StreamReaderWithRewinding> saveReader;
 
         infra::AutoResetFunction<void()> onDone;
+        infra::AutoResetFunction<void()> onRestarted;
     };
 }
 

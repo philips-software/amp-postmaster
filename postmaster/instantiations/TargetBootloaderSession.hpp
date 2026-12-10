@@ -6,6 +6,7 @@
 #include "infra/util/ProxyCreator.hpp"
 #include "postmaster/instantiations/UartCreator.hpp"
 #include "postmaster/programmer/BootloaderConnector.hpp"
+#include "postmaster/programmer/FirmwareReceptorResetTarget.hpp"
 #include "postmaster/programmer/FirmwareReceptorToTargetFlash.hpp"
 #include "postmaster/programmer/FusOperation.hpp"
 #include "postmaster/programmer/TargetFlash.hpp"
@@ -57,8 +58,9 @@ namespace main_
     struct FusSession
         : application::BootloaderConnector
     {
-        FusSession(UartCreator& uartCreator, application::FusOperation::Command command, const infra::Function<void(infra::BoundedConstString reason)>& onError)
-            : serial{ uartCreator, BootloaderUartConfig() }
+        FusSession(UartCreator& uartCreator, application::FirmwareReceptorResetTarget& resetTarget, application::FusOperation::Command command, const infra::Function<void(infra::BoundedConstString reason)>& onError)
+            : resetTarget(resetTarget)
+            , serial{ uartCreator, BootloaderUartConfig() }
             , operation(command, *this, onError)
         {}
 
@@ -98,6 +100,13 @@ namespace main_
             return *communicator;
         }
 
+        void RestartTarget(const infra::Function<void()>& onRestarted) override
+        {
+            Stop();
+            resetTarget.RestartTarget(onRestarted);
+        }
+
+        application::FirmwareReceptorResetTarget& resetTarget;
         infra::ProxyCreator<UartCreator&> serial;
         std::optional<services::StBootloaderCommunicatorUart> communicator;
         infra::Function<void()> onConnected;

@@ -22,6 +22,22 @@ namespace application
             ResetTargetToApplication();
     }
 
+    void FirmwareReceptorResetTarget::RestartTarget(const infra::Function<void()>& onRestarted)
+    {
+        this->onRestarted = onRestarted;
+        activateReset.emplace(reset, false);
+
+        timer.Start(std::chrono::milliseconds(10), [this]()
+            {
+                activateReset = std::nullopt;
+
+                timer.Start(std::chrono::milliseconds(100), [this]()
+                    {
+                        this->onRestarted();
+                    });
+            });
+    }
+
     void FirmwareReceptorResetTarget::ReceptionStarted()
     {
         starting = true;

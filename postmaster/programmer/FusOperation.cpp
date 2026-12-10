@@ -48,8 +48,11 @@ namespace application
             }
         }
 
-        infra::BoundedConstString ErrorReason(uint8_t error)
+        infra::BoundedConstString ErrorReason(FusOperation::Command command, uint8_t error)
         {
+            if (command == FusOperation::Command::startWirelessStack && error == errorImageNotFound)
+                return "FUS: no wireless stack to start";
+
             switch (error)
             {
                 case 0x01:
@@ -131,7 +134,7 @@ namespace application
     void FusOperation::OnCommunicatorError(infra::BoundedConstString reason)
     {
         if (step == Step::connecting && remainingAttempts == 0)
-            Fail(bootloaderResponded ? "FUS: target does not restart" : "Bootloader of the target does not respond");
+            NoResponse();
         else if (step == Step::connecting)
             retryTimer.Start(std::chrono::milliseconds(250), [this]()
                 {
@@ -144,6 +147,40 @@ namespace application
                 });
         else
             Fail(reason);
+    }
+
+    void FusOperation::NoResponse()
+    {
+        if (!bootloaderResponded)
+            Fail("Bootloader of the target does not respond");
+        else if (awaitingRestartAfterCommand)
+        {
+            // A command that FUS cannot execute does not restart the target; after a restart, FUS reports why
+            awaitingRestartAfterCommand = false;
+            connector.RestartTarget([this]()
+                {
+                    Connect(1, [this]()
+                        {
+                            ReadFailure();
+                        });
+                });
+        }
+        else
+            Fail("FUS: target does not restart");
+    }
+
+    void FusOperation::ReadFailure()
+    {
+        step = Step::executing;
+        GetState([this](uint8_t state, uint8_t error)
+            {
+                if (!Ongoing(state) || error == errorNone)
+                    Fail("FUS: target does not restart");
+                else if (Succeeded(command, state, error))
+                    Done();
+                else
+                    Fail(ErrorReason(command, error));
+            });
     }
 
     void FusOperation::GetState(const infra::Function<void(uint8_t state, uint8_t error)>& onState)
@@ -206,16 +243,20 @@ namespace application
                         }))
                     Fail("FUS: command rejected");
                 else
+                {
+                    awaitingRestartAfterCommand = true;
                     Connect(attemptsUntilRestart, [this]()
                         {
                             WaitForCompletion();
                         });
+                }
             });
     }
 
     void FusOperation::WaitForCompletion()
     {
         step = Step::executing;
+        awaitingRestartAfterCommand = false;
         GetState([this](uint8_t state, uint8_t error)
             {
                 if (Ongoing(state) && error == errorNone)
@@ -226,7 +267,7 @@ namespace application
                 else if (Succeeded(command, state, error))
                     Done();
                 else
-                    Fail(ErrorReason(error));
+                    Fail(ErrorReason(command, error));
             });
     }
 

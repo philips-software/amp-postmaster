@@ -20,6 +20,9 @@ namespace application
         // and later the errors of commands through Communicator().
         virtual void Connect(const infra::Function<void()>& onConnected, const infra::Function<void(infra::BoundedConstString reason)>& onError) = 0;
         virtual services::StBootloaderCommunicator& Communicator() = 0;
+
+        // Resets the target, after which it starts its bootloader again
+        virtual void RestartTarget(const infra::Function<void()>& onRestarted) = 0;
     };
 }
 

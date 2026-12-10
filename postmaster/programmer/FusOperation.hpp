@@ -42,6 +42,8 @@ namespace application
         void Connect(uint32_t attempts, const infra::Function<void()>& onConnected);
         void TryConnect();
         void OnCommunicatorError(infra::BoundedConstString reason);
+        void NoResponse();
+        void ReadFailure();
         void GetState(const infra::Function<void(uint8_t state, uint8_t error)>& onState);
         void Start();
         void Activate();
@@ -61,6 +63,7 @@ namespace application
         bool activated = false;
         bool earlierResultRead = false;
         bool bootloaderResponded = false;
+        bool awaitingRestartAfterCommand = false;
         uint32_t remainingAttempts = 0;
         infra::Function<void()> onConnected;
         infra::Function<void(uint8_t state, uint8_t error)> onState;

@@ -36,7 +36,7 @@ namespace main_
         infra::CreatorExternal<application::FirmwareReceptor, void()> sessionCreator{ [this]() -> application::FirmwareReceptor&
             {
                 really_assert(std::holds_alternative<std::monostate>(session));
-                auto& fusSession = session.emplace<FusSession>(*bootloaderOnExternalUart ? uartExternalCreator : uartProgrammerCreator, page.page.RequestedCommand(), [this](infra::BoundedConstString reason)
+                auto& fusSession = session.emplace<FusSession>(*bootloaderOnExternalUart ? uartExternalCreator : uartProgrammerCreator, receptorResetTarget, page.page.RequestedCommand(), [this](infra::BoundedConstString reason)
                     {
                         receptorResetTarget.Fail(reason);
                     });

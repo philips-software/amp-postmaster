@@ -15,6 +15,7 @@ namespace
     public:
         MOCK_METHOD(void, Connect, (const infra::Function<void()>& onConnected, const infra::Function<void(infra::BoundedConstString reason)>& onError), (override));
         MOCK_METHOD(services::StBootloaderCommunicator&, Communicator, (), (override));
+        MOCK_METHOD(void, RestartTarget, (const infra::Function<void()>& onRestarted), (override));
     };
 
     using Command = application::FusOperation::Command;
@@ -129,6 +130,24 @@ public:
 
         ExpectConnect();
         Answer({ 0, 0 });
+    }
+
+    // After 10 attempts to synchronize, the target is restarted to read why FUS did not restart it
+    void ExpectNoRestartAfterCommand()
+    {
+        for (int attempt = 1; attempt != 10; ++attempt)
+        {
+            CommunicatorFails("NACK received");
+            ExpectConnect();
+            ForwardTime(std::chrono::milliseconds(250));
+        }
+
+        infra::Function<void()> onRestarted;
+        EXPECT_CALL(connector, RestartTarget(testing::_)).WillOnce(testing::SaveArg<0>(&onRestarted));
+        CommunicatorFails("NACK received");
+
+        ExpectConnect();
+        onRestarted();
     }
 
     std::array<uint8_t, 2> requestData{ 1, 2 };
@@ -360,19 +379,35 @@ TEST_F(FusOperationTest, connection_after_restart_is_retried)
     ExpectReceptionStops();
 }
 
-TEST_F(FusOperationTest, target_that_does_not_restart_after_command_fails_after_10_attempts)
+TEST_F(FusOperationTest, start_without_wireless_stack_reports_that_after_restarting_the_target)
 {
     ExecuteOnIdleFus(Command::startWirelessStack, startOpcode);
+    ExpectNoRestartAfterCommand();
+    ConnectAndExpectState();
 
-    for (int attempt = 1; attempt != 10; ++attempt)
-    {
-        CommunicatorFails("NACK received");
-        ExpectConnect();
-        ForwardTime(std::chrono::milliseconds(250));
-    }
+    EXPECT_CALL(onError, callback(infra::BoundedConstString("FUS: no wireless stack to start")));
+    StateReceived(0x32, 0x01);
+    EXPECT_TRUE(released);
+}
+
+TEST_F(FusOperationTest, upgrade_without_image_reports_that_after_restarting_the_target)
+{
+    ExecuteOnIdleFus(Command::upgradeWirelessStack, upgradeOpcode);
+    ExpectNoRestartAfterCommand();
+    ConnectAndExpectState();
+
+    EXPECT_CALL(onError, callback(infra::BoundedConstString("FUS: image not found")));
+    StateReceived(0x10, 0x01);
+}
+
+TEST_F(FusOperationTest, target_that_does_not_restart_after_command_and_without_reason_fails)
+{
+    ExecuteOnIdleFus(Command::upgradeWirelessStack, upgradeOpcode);
+    ExpectNoRestartAfterCommand();
+    ConnectAndExpectState();
 
     EXPECT_CALL(onError, callback(infra::BoundedConstString("FUS: target does not restart")));
-    CommunicatorFails("NACK received");
+    StateReceived(0x00, 0x00);
 }
 
 TEST_F(FusOperationTest, target_that_does_not_restart_when_upgrade_is_done_fails_after_60_attempts)
