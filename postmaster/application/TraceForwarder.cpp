@@ -1,12 +1,27 @@
 #include "postmaster/application/TraceForwarder.hpp"
-#include <limits>
 
 namespace application
 {
-    TraceForwarder::TraceForwarder(services::ConnectionFactory& connectionFactory, hal::BufferedSerialCommunication& traceUart)
-        : hal::BufferedSerialCommunicationObserver(traceUart)
+    TraceForwarder::TraceForwarder(infra::AtomicByteQueue& buffer, services::ConnectionFactory& connectionFactory, hal::SerialCommunication& traceUart)
+        : buffer(buffer)
+        , traceUart(traceUart)
         , listener(connectionFactory.Listen(1023, *this))
-    {}
+    {
+        // Invoked from the UART interrupt
+        traceUart.ReceiveData([this](infra::ConstByteRange data)
+            {
+                this->buffer.Push(infra::Head(data, this->buffer.MaxSize() - this->buffer.Size()));
+                scheduler.Schedule([this]()
+                    {
+                        TraceReceived();
+                    });
+            });
+    }
+
+    TraceForwarder::~TraceForwarder()
+    {
+        traceUart.ReceiveData(nullptr);
+    }
 
     void TraceForwarder::ConnectionAccepted(infra::AutoResetFunction<void(infra::SharedPtr<services::ConnectionObserver> connectionObserver)>&& createdObserver, services::IPAddress address)
     {
@@ -23,7 +38,6 @@ namespace application
         requestingStream = false;
 
         infra::StreamErrorPolicy errorPolicy;
-        auto& reader = hal::BufferedSerialCommunicationObserver::Subject().Reader();
 
         while (!reader.Empty() && !writer->Empty())
         {
@@ -31,16 +45,20 @@ namespace application
             writer->Insert(range, errorPolicy);
         }
 
-        hal::BufferedSerialCommunicationObserver::Subject().AckReceived();
+        buffer.Pop(reader.ConstructSaveMarker());
+        reader.Rewind(0);
 
-        DataReceived(); // Trigger a new RequestSendStream if necessary
+        TraceReceived(); // Trigger a new RequestSendStream if necessary
     }
 
     void TraceForwarder::DataReceived()
+    {}
+
+    void TraceForwarder::TraceReceived()
     {
         if (!services::ConnectionObserver::IsAttached())
             DiscardReceivedData();
-        else if (!requestingStream && !hal::BufferedSerialCommunicationObserver::Subject().Reader().Empty())
+        else if (!requestingStream && !reader.Empty())
         {
             requestingStream = true;
             services::ConnectionObserver::Subject().RequestSendStream(services::ConnectionObserver::Subject().MaxSendStreamSize());
@@ -54,14 +72,10 @@ namespace application
             waitingConnection(access.MakeShared(static_cast<services::ConnectionObserver&>(*this)));
     }
 
-    // Without a client nobody empties the buffer, which then overflows
+    // A client that connects later receives only new trace
     void TraceForwarder::DiscardReceivedData()
     {
-        auto& reader = hal::BufferedSerialCommunicationObserver::Subject().Reader();
-
-        while (!reader.Empty())
-            reader.ExtractContiguousRange(std::numeric_limits<std::size_t>::max());
-
-        hal::BufferedSerialCommunicationObserver::Subject().AckReceived();
+        buffer.Pop(buffer.Size());
+        reader.Rewind(0);
     }
 }

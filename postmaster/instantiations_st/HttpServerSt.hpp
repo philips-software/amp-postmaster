@@ -25,14 +25,13 @@ namespace main_
     struct TraceForwarderSt
     {
         TraceForwarderSt(services::ConnectionFactory& connectionFactory)
-            : forwarder(connectionFactory, bufferedTraceUart)
+            : forwarder(connectionFactory, traceUart)
         {}
 
         hal::GpioPinStm traceRx{ hal::Port::C, 7 };
         hal::UartStm traceUart{ 6, hal::dummyPinStm, traceRx };
-        hal::BufferedSerialCommunicationOnUnbuffered::WithStorage<1024> bufferedTraceUart{ traceUart };
 
-        application::TraceForwarder forwarder;
+        application::TraceForwarder::WithStorage<1024> forwarder;
     };
 }
 
