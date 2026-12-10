@@ -50,7 +50,7 @@ namespace application
         if (receptor != nullptr)
         {
             this->reader = std::move(reader);
-            availableInReader = this->reader->Available();
+            readerStart = this->reader->ConstructSaveMarker();
             receptor->DataReceived(access.MakeShared(*this->reader));
         }
     }
@@ -68,8 +68,9 @@ namespace application
 
     void HttpPageFirmware::ReaderUnreferenced()
     {
+        // Content keeps arriving in a reader while the receptor holds it, so count what the receptor consumed
         if (remainingContent)
-            *remainingContent -= availableInReader - reader->Available();
+            *remainingContent -= reader->ConstructSaveMarker() - readerStart;
 
         if (!active || remainingContent == 0)
             StopReception();

@@ -1,4 +1,5 @@
 #include "infra/stream/ByteInputStream.hpp"
+#include "infra/stream/StdVectorInputStream.hpp"
 #include "postmaster/programmer/HttpPageFirmware.hpp"
 #include "postmaster/programmer/test/FirmwareReceptorMock.hpp"
 #include "services/network/test_doubles/HttpRequestParserStub.hpp"
@@ -111,5 +112,24 @@ TEST_F(HttpPageFirmwareTest, closed_connection_while_reception_stops_sends_no_re
 
     page.Close();
     onStopped();
+    EXPECT_TRUE(released);
+}
+
+TEST_F(HttpPageFirmwareTest, content_that_arrives_while_the_receptor_holds_the_reader_counts_once_consumed)
+{
+    std::vector<uint8_t> received{ 1, 2 };
+    infra::StdVectorInputStreamReader growingReader{ received };
+    released = false;
+    EXPECT_CALL(receptor, DataReceived(testing::_)).WillOnce(testing::Invoke([this](infra::SharedPtr<infra::StreamReaderWithRewinding>&& reader)
+        {
+            heldReader = std::move(reader);
+        }));
+    page.DataReceived(access.MakeShared<infra::StreamReaderWithRewinding>(growingReader));
+
+    received.insert(received.end(), { 3, 4 });
+
+    EXPECT_CALL(receptor, ReceptionStopped(testing::_)).WillOnce(testing::InvokeArgument<0>());
+    EXPECT_CALL(connection, SendResponse(testing::Ref(services::httpResponseNoContent)));
+    ConsumeAndRelease();
     EXPECT_TRUE(released);
 }
